@@ -1,0 +1,789 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Гитарный сэмпл — обработка ползунками</title>
+  <style>
+    :root {
+      --bg: #14161a;
+      --card: #1d2027;
+      --text: #e8eaed;
+      --muted: #9aa0a6;
+      --accent: #ff8a3d;
+      --accent-2: #ffb36b;
+      --line: #2a2e37;
+      --green: #4ade80;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      min-height: 100vh;
+      font-family: system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
+      background: radial-gradient(circle at top, #232633 0%, var(--bg) 55%);
+      color: var(--text);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 24px;
+    }
+    .app {
+      width: min(760px, 100%);
+      background: var(--card);
+      border: 1px solid var(--line);
+      border-radius: 18px;
+      padding: 26px 26px 30px;
+      box-shadow: 0 20px 60px rgba(0,0,0,.45);
+    }
+    h1 { font-size: 1.35rem; margin: 0 0 6px; letter-spacing: .2px; }
+    .subtitle { color: var(--muted); font-size: .92rem; margin: 0 0 22px; }
+    .dropzone {
+      border: 2px dashed var(--line);
+      border-radius: 14px;
+      padding: 22px;
+      text-align: center;
+      transition: .2s border-color, .2s background;
+      cursor: pointer;
+      margin-bottom: 22px;
+    }
+    .dropzone.dragover { border-color: var(--accent); background: rgba(255,138,61,.08); }
+    .dropzone input { display: none; }
+    .dropzone .hint { color: var(--muted); font-size: .85rem; margin-top: 6px; }
+    .filename { font-size: .9rem; color: var(--accent-2); margin-top: 8px; word-break: break-all; }
+    .section-title {
+      font-size: .8rem;
+      text-transform: uppercase;
+      letter-spacing: .12em;
+      color: var(--muted);
+      margin: 22px 0 10px;
+    }
+    .controls { display: grid; gap: 16px; }
+    .control {
+      display: grid;
+      grid-template-columns: 150px 1fr 60px;
+      align-items: center;
+      gap: 12px;
+    }
+    .control label { font-size: .92rem; color: var(--text); }
+    .control output {
+      font-size: .85rem;
+      color: var(--accent-2);
+      text-align: right;
+      font-variant-numeric: tabular-nums;
+    }
+    input[type="range"] {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 100%;
+      height: 6px;
+      border-radius: 999px;
+      background: linear-gradient(90deg, var(--accent), var(--accent-2));
+      outline: none;
+      cursor: pointer;
+    }
+    input[type="range"]::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      width: 18px; height: 18px;
+      border-radius: 50%;
+      background: #fff;
+      border: 2px solid var(--accent);
+      box-shadow: 0 2px 8px rgba(0,0,0,.4);
+    }
+    input[type="range"]::-moz-range-thumb {
+      width: 16px; height: 16px;
+      border-radius: 50%;
+      background: #fff;
+      border: 2px solid var(--accent);
+    }
+    .buttons { display: flex; gap: 12px; margin-top: 24px; flex-wrap: wrap; }
+    button {
+      flex: 1;
+      min-width: 140px;
+      padding: 12px 16px;
+      border-radius: 12px;
+      border: 1px solid var(--line);
+      background: #262a33;
+      color: var(--text);
+      font-size: .95rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: .15s transform, .15s background, .15s opacity, .15s border-color;
+    }
+    button:hover:not(:disabled) { background: #2f343f; transform: translateY(-1px); }
+    button:disabled { opacity: .45; cursor: not-allowed; }
+    button.primary {
+      background: linear-gradient(135deg, var(--accent), var(--accent-2));
+      border: none;
+      color: #24160a;
+    }
+    button.primary:hover:not(:disabled) { filter: brightness(1.05); }
+    button.loop-active {
+      border-color: var(--green);
+      background: rgba(74, 222, 128, .12);
+      color: var(--green);
+    }
+    button.export {
+      background: linear-gradient(135deg, #3b82f6, #6366f1);
+      border: none;
+      color: #fff;
+    }
+    button.export:hover:not(:disabled) { filter: brightness(1.08); }
+    .export-row {
+      display: flex;
+      gap: 10px;
+      align-items: center;
+      margin-top: 12px;
+      flex-wrap: wrap;
+    }
+    .export-row label { font-size: .85rem; color: var(--muted); }
+    .export-row select {
+      background: #262a33;
+      color: var(--text);
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      padding: 6px 10px;
+      font-size: .85rem;
+    }
+    .status { color: var(--muted); font-size: .82rem; margin-top: 10px; min-height: 1em; }
+    .note { color: var(--muted); font-size: .8rem; margin-top: 18px; line-height: 1.5; }
+  </style>
+</head>
+<body>
+  <main class="app">
+    <h1>🎸 Гитарный сэмпл — обработка</h1>
+    <p class="subtitle">Загрузите аудиофайл и настройте звук ползунками. Обработка происходит в реальном времени.</p>
+
+    <div class="dropzone" id="dropzone">
+      <div>Перетащите аудиофайл сюда или нажмите, чтобы выбрать</div>
+      <div class="hint">Поддерживаются WAV, MP3, OGG и другие форматы, которые умеет браузер</div>
+      <input type="file" id="fileInput" accept="audio/*" />
+      <div class="filename" id="filename">Файл не выбран</div>
+    </div>
+
+    <div class="section-title">Базовые</div>
+    <div class="controls">
+      <div class="control">
+        <label for="pitch">Тон (полутона)</label>
+        <input type="range" id="pitch" min="-12" max="12" step="1" value="0" />
+        <output id="pitchVal">0</output>
+      </div>
+      <div class="control">
+        <label for="rate">Скорость</label>
+        <input type="range" id="rate" min="0.5" max="2" step="0.01" value="1" />
+        <output id="rateVal">1.00×</output>
+      </div>
+      <div class="control">
+        <label for="volume">Громкость</label>
+        <input type="range" id="volume" min="0" max="1.5" step="0.01" value="0.9" />
+        <output id="volumeVal">90%</output>
+      </div>
+    </div>
+
+    <div class="section-title">Эффекты</div>
+    <div class="controls">
+      <div class="control">
+        <label for="reverb">Реверберация</label>
+        <input type="range" id="reverb" min="0" max="1" step="0.01" value="0.25" />
+        <output id="reverbVal">25%</output>
+      </div>
+      <div class="control">
+        <label for="distortion">Дисторшн</label>
+        <input type="range" id="distortion" min="0" max="1" step="0.01" value="0" />
+        <output id="distortionVal">0%</output>
+      </div>
+      <div class="control">
+        <label for="delay">Дилэй (микс)</label>
+        <input type="range" id="delay" min="0" max="1" step="0.01" value="0" />
+        <output id="delayVal">0%</output>
+      </div>
+      <div class="control">
+        <label for="delayTime">Дилэй (время)</label>
+        <input type="range" id="delayTime" min="0.05" max="1.2" step="0.01" value="0.35" />
+        <output id="delayTimeVal">350 мс</output>
+      </div>
+      <div class="control">
+        <label for="delayFeedback">Дилэй (фидбэк)</label>
+        <input type="range" id="delayFeedback" min="0" max="0.85" step="0.01" value="0.35" />
+        <output id="delayFeedbackVal">35%</output>
+      </div>
+      <div class="control">
+        <label for="chorus">Хорус (микс)</label>
+        <input type="range" id="chorus" min="0" max="1" step="0.01" value="0" />
+        <output id="chorusVal">0%</output>
+      </div>
+      <div class="control">
+        <label for="chorusRate">Хорус (скорость)</label>
+        <input type="range" id="chorusRate" min="0.1" max="8" step="0.1" value="1.5" />
+        <output id="chorusRateVal">1.5 Гц</output>
+      </div>
+      <div class="control">
+        <label for="chorusDepth">Хорус (глубина)</label>
+        <input type="range" id="chorusDepth" min="0" max="1" step="0.01" value="0.4" />
+        <output id="chorusDepthVal">40%</output>
+      </div>
+    </div>
+
+    <div class="buttons">
+      <button class="primary" id="playBtn" disabled>▶ Воспроизвести</button>
+      <button id="stopBtn" disabled>■ Стоп</button>
+      <button id="loopBtn" disabled>🔁 Повтор: выкл</button>
+      <button id="resetBtn" disabled>↺ Сбросить</button>
+    </div>
+
+    <div class="export-row">
+      <label for="exportLoop">Экспорт:</label>
+      <select id="exportLoop">
+        <option value="1">1 повтор</option>
+        <option value="2">2 повтора</option>
+        <option value="4">4 повтора</option>
+      </select>
+      <button class="export" id="exportBtn" disabled>💾 Скачать WAV</button>
+    </div>
+    <div class="status" id="status"></div>
+
+    <p class="note">
+      Сдвиг тона реализован через playbackRate. Дилэй и хорус — DelayNode и LFO-модуляция.
+      «Повтор» зацикливает сэмпл. Экспорт рендерит звук через OfflineAudioContext с той же
+      цепочкой эффектов и скачивает 16-bit WAV. При экспорте учитывается текущий коэффициент
+      скорости — длительность файла пересчитывается автоматически.
+    </p>
+  </main>
+
+  <script>
+    (() => {
+      // ---------- DOM ----------
+      const dropzone   = document.getElementById('dropzone');
+      const fileInput  = document.getElementById('fileInput');
+      const filenameEl = document.getElementById('filename');
+      const statusEl   = document.getElementById('status');
+
+      const playBtn  = document.getElementById('playBtn');
+      const stopBtn  = document.getElementById('stopBtn');
+      const loopBtn  = document.getElementById('loopBtn');
+      const resetBtn = document.getElementById('resetBtn');
+      const exportBtn = document.getElementById('exportBtn');
+      const exportLoopSel = document.getElementById('exportLoop');
+
+      const pitchEl      = document.getElementById('pitch');
+      const rateEl       = document.getElementById('rate');
+      const volumeEl     = document.getElementById('volume');
+      const reverbEl     = document.getElementById('reverb');
+      const distortionEl = document.getElementById('distortion');
+      const delayEl      = document.getElementById('delay');
+      const delayTimeEl  = document.getElementById('delayTime');
+      const delayFbEl    = document.getElementById('delayFeedback');
+      const chorusEl     = document.getElementById('chorus');
+      const chorusRateEl = document.getElementById('chorusRate');
+      const chorusDepthEl= document.getElementById('chorusDepth');
+
+      const pitchVal      = document.getElementById('pitchVal');
+      const rateVal       = document.getElementById('rateVal');
+      const volumeVal     = document.getElementById('volumeVal');
+      const reverbVal     = document.getElementById('reverbVal');
+      const distortionVal = document.getElementById('distortionVal');
+      const delayVal      = document.getElementById('delayVal');
+      const delayTimeVal  = document.getElementById('delayTimeVal');
+      const delayFbVal    = document.getElementById('delayFeedbackVal');
+      const chorusVal     = document.getElementById('chorusVal');
+      const chorusRateVal = document.getElementById('chorusRateVal');
+      const chorusDepthVal= document.getElementById('chorusDepthVal');
+
+      // ---------- Web Audio (реальное время) ----------
+      let audioCtx = null;
+      let buffer = null;
+      let source = null;
+
+      let gainNode, distortionNode, dryGain, wetGain, convolver;
+      let delayNode, delayFeedback, delayWet;
+      let chorusDelayL, chorusDelayR, chorusLFO_L, chorusLFO_R, chorusDepthGainL, chorusDepthGainR, chorusWet, chorusMerger;
+
+      const state = {
+        pitchSemitones: 0,
+        rate: 1,
+        volume: 0.9,
+        reverb: 0.25,
+        distortion: 0,
+        delayMix: 0,
+        delayTime: 0.35,
+        delayFeedback: 0.35,
+        chorusMix: 0,
+        chorusRate: 1.5,
+        chorusDepth: 0.4,
+        loop: false,
+        isPlaying: false
+      };
+
+      function ensureContext() {
+        if (!audioCtx) {
+          audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+          buildChain(audioCtx, true);
+        }
+        if (audioCtx.state === 'suspended') audioCtx.resume();
+      }
+
+      // Универсальная сборка цепочки — используется и для realtime, и для offline.
+      // Возвращает объект с ключевыми узлами (для управления).
+      function buildChain(ctx, isRealtime) {
+        const nodes = {};
+
+        nodes.gainNode = ctx.createGain();
+        nodes.gainNode.gain.value = state.volume;
+
+        nodes.distortionNode = ctx.createWaveShaper();
+        nodes.distortionNode.curve = makeDistortionCurve(state.distortion);
+        nodes.distortionNode.oversample = '4x';
+
+        nodes.dryGain = ctx.createGain();
+        nodes.wetGain = ctx.createGain();
+        nodes.convolver = ctx.createConvolver();
+        nodes.convolver.buffer = makeImpulseResponse(ctx, 2.2, 2.5);
+
+        nodes.delayNode = ctx.createDelay(2.0);
+        nodes.delayNode.delayTime.value = state.delayTime;
+        nodes.delayFeedback = ctx.createGain();
+        nodes.delayFeedback.gain.value = state.delayFeedback;
+        nodes.delayWet = ctx.createGain();
+        nodes.delayWet.gain.value = state.delayMix;
+
+        nodes.delayNode.connect(nodes.delayFeedback);
+        nodes.delayFeedback.connect(nodes.delayNode);
+
+        nodes.chorusDelayL = ctx.createDelay(0.1);
+        nodes.chorusDelayR = ctx.createDelay(0.1);
+        nodes.chorusDelayL.delayTime.value = 0.02;
+        nodes.chorusDelayR.delayTime.value = 0.022;
+
+        nodes.chorusLFO_L = ctx.createOscillator();
+        nodes.chorusLFO_R = ctx.createOscillator();
+        nodes.chorusLFO_L.type = 'sine';
+        nodes.chorusLFO_R.type = 'sine';
+        nodes.chorusLFO_L.frequency.value = state.chorusRate;
+        nodes.chorusLFO_R.frequency.value = state.chorusRate * 1.05;
+
+        nodes.chorusDepthGainL = ctx.createGain();
+        nodes.chorusDepthGainR = ctx.createGain();
+        const depth = state.chorusDepth * 0.005;
+        nodes.chorusDepthGainL.gain.value = depth;
+        nodes.chorusDepthGainR.gain.value = depth;
+
+        nodes.chorusLFO_L.connect(nodes.chorusDepthGainL);
+        nodes.chorusLFO_R.connect(nodes.chorusDepthGainR);
+        nodes.chorusDepthGainL.connect(nodes.chorusDelayL.delayTime);
+        nodes.chorusDepthGainR.connect(nodes.chorusDelayR.delayTime);
+
+        // В offline LFO стартуют сами (рендер), в realtime — сразу
+        nodes.chorusLFO_L.start();
+        nodes.chorusLFO_R.start();
+
+        nodes.chorusMerger = ctx.createChannelMerger(2);
+        nodes.chorusDelayL.connect(nodes.chorusMerger, 0, 0);
+        nodes.chorusDelayR.connect(nodes.chorusMerger, 0, 1);
+
+        nodes.chorusWet = ctx.createGain();
+        nodes.chorusWet.gain.value = state.chorusMix;
+        nodes.chorusMerger.connect(nodes.chorusWet);
+
+        nodes.distortionNode.connect(nodes.gainNode);
+
+        nodes.gainNode.connect(nodes.dryGain);
+        nodes.gainNode.connect(nodes.convolver);
+        nodes.convolver.connect(nodes.wetGain);
+
+        const preDelaySum = ctx.createGain();
+        nodes.dryGain.connect(preDelaySum);
+        nodes.wetGain.connect(preDelaySum);
+        preDelaySum.connect(nodes.delayNode);
+
+        const postDelaySum = ctx.createGain();
+        preDelaySum.connect(postDelaySum);
+        nodes.delayWet.connect(postDelaySum);
+        nodes.delayNode.connect(nodes.delayWet);
+
+        const chorusDry = ctx.createGain();
+        chorusDry.gain.value = 1;
+
+        postDelaySum.connect(chorusDry);
+        postDelaySum.connect(nodes.chorusDelayL);
+        postDelaySum.connect(nodes.chorusDelayR);
+
+        const finalSum = ctx.createGain();
+        chorusDry.connect(finalSum);
+        nodes.chorusWet.connect(finalSum);
+        finalSum.connect(ctx.destination);
+
+        // микс реверба
+        const r = state.reverb;
+        nodes.dryGain.gain.value = Math.cos(r * Math.PI / 2);
+        nodes.wetGain.gain.value = Math.sin(r * Math.PI / 2);
+
+        // Сохраняем в глобальные переменные, чтобы ползунки управляли realtime-цепочкой
+        if (isRealtime) {
+          gainNode = nodes.gainNode;
+          distortionNode = nodes.distortionNode;
+          dryGain = nodes.dryGain;
+          wetGain = nodes.wetGain;
+          convolver = nodes.convolver;
+          delayNode = nodes.delayNode;
+          delayFeedback = nodes.delayFeedback;
+          delayWet = nodes.delayWet;
+          chorusDelayL = nodes.chorusDelayL;
+          chorusDelayR = nodes.chorusDelayR;
+          chorusLFO_L = nodes.chorusLFO_L;
+          chorusLFO_R = nodes.chorusLFO_R;
+          chorusDepthGainL = nodes.chorusDepthGainL;
+          chorusDepthGainR = nodes.chorusDepthGainR;
+          chorusWet = nodes.chorusWet;
+          chorusMerger = nodes.chorusMerger;
+        }
+
+        nodes.preDelaySum = preDelaySum;
+        nodes.postDelaySum = postDelaySum;
+        nodes.finalSum = finalSum;
+
+        return nodes;
+      }
+
+      function makeDistortionCurve(amount) {
+        const n = 44100;
+        const curve = new Float32Array(n);
+        const k = amount * 100;
+        const deg = Math.PI / 180;
+        for (let i = 0; i < n; i++) {
+          const x = (i * 2) / n - 1;
+          curve[i] = ((3 + k) * x * 20 * deg) / (Math.PI + k * Math.abs(x));
+        }
+        return curve;
+      }
+
+      function makeImpulseResponse(ctx, duration, decay) {
+        const rate = ctx.sampleRate;
+        const length = Math.floor(rate * duration);
+        const impulse = ctx.createBuffer(2, length, rate);
+        for (let ch = 0; ch < 2; ch++) {
+          const data = impulse.getChannelData(ch);
+          for (let i = 0; i < length; i++) {
+            data[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / length, decay);
+          }
+        }
+        return impulse;
+      }
+
+      function applyReverbMix() {
+        if (!dryGain || !wetGain) return;
+        const r = state.reverb;
+        dryGain.gain.value = Math.cos(r * Math.PI / 2);
+        wetGain.gain.value = Math.sin(r * Math.PI / 2);
+      }
+      function applyDelayMix() { if (delayWet) delayWet.gain.value = state.delayMix; }
+      function applyChorusMix() { if (chorusWet) chorusWet.gain.value = state.chorusMix; }
+      function updateChorusDepth() {
+        if (!chorusDepthGainL || !chorusDepthGainR) return;
+        const depth = state.chorusDepth * 0.005;
+        chorusDepthGainL.gain.value = depth;
+        chorusDepthGainR.gain.value = depth;
+      }
+
+      function effectiveRate() {
+        const pitchFactor = Math.pow(2, state.pitchSemitones / 12);
+        return state.rate * pitchFactor;
+      }
+
+      // ---------- Загрузка ----------
+      function handleFile(file) {
+        if (!file) return;
+        ensureContext();
+        filenameEl.textContent = file.name;
+        statusEl.textContent = '';
+
+        const reader = new FileReader();
+        reader.onload = async (e) => {
+          try {
+            buffer = await audioCtx.decodeAudioData(e.target.result.slice(0));
+            playBtn.disabled = false;
+            stopBtn.disabled = false;
+            loopBtn.disabled = false;
+            resetBtn.disabled = false;
+            exportBtn.disabled = false;
+          } catch (err) {
+            console.error(err);
+            filenameEl.textContent = 'Не удалось декодировать файл: ' + file.name;
+            buffer = null;
+            playBtn.disabled = true;
+          }
+        };
+        reader.readAsArrayBuffer(file);
+      }
+
+      dropzone.addEventListener('click', () => fileInput.click());
+      fileInput.addEventListener('change', (e) => handleFile(e.target.files[0]));
+
+      ['dragenter', 'dragover'].forEach(evt =>
+        dropzone.addEventListener(evt, (e) => {
+          e.preventDefault();
+          dropzone.classList.add('dragover');
+        })
+      );
+      ['dragleave', 'drop'].forEach(evt =>
+        dropzone.addEventListener(evt, (e) => {
+          e.preventDefault();
+          dropzone.classList.remove('dragover');
+        })
+      );
+      dropzone.addEventListener('drop', (e) => {
+        const file = e.dataTransfer.files && e.dataTransfer.files[0];
+        if (file && file.type.startsWith('audio/')) handleFile(file);
+      });
+
+      // ---------- Play / Stop / Loop ----------
+      function play() {
+        if (!buffer) return;
+        ensureContext();
+        stop(true);
+
+        source = audioCtx.createBufferSource();
+        source.buffer = buffer;
+        source.playbackRate.value = effectiveRate();
+        source.loop = state.loop;
+        source.loopStart = 0;
+        source.loopEnd = buffer.duration;
+        source.connect(distortionNode);
+
+        source.onended = () => {
+          state.isPlaying = false;
+          playBtn.textContent = '▶ Воспроизвести';
+        };
+
+        source.start(0);
+        state.isPlaying = true;
+        playBtn.textContent = '⏸ Пауза';
+      }
+
+      function stop(silent = false) {
+        if (source) {
+          try { source.stop(); } catch (e) {}
+          try { source.disconnect(); } catch (e) {}
+          source = null;
+        }
+        if (!silent) {
+          state.isPlaying = false;
+          playBtn.textContent = '▶ Воспроизвести';
+        }
+      }
+
+      playBtn.addEventListener('click', () => {
+        if (state.isPlaying) stop(); else play();
+      });
+      stopBtn.addEventListener('click', () => stop());
+
+      loopBtn.addEventListener('click', () => {
+        state.loop = !state.loop;
+        if (source) source.loop = state.loop;
+        updateLoopButton();
+      });
+      function updateLoopButton() {
+        loopBtn.textContent = state.loop ? '🔁 Повтор: вкл' : '🔁 Повтор: выкл';
+        loopBtn.classList.toggle('loop-active', state.loop);
+      }
+      updateLoopButton();
+
+      // ---------- Ползунки ----------
+      function bindRange(el, outEl, formatter, onChange) {
+        const update = () => {
+          const val = parseFloat(el.value);
+          outEl.textContent = formatter(val);
+          onChange(val);
+        };
+        el.addEventListener('input', update);
+        update();
+      }
+
+      bindRange(pitchEl, pitchVal, v => `${v > 0 ? '+' : ''}${v}`,
+        v => { state.pitchSemitones = v; if (source) source.playbackRate.value = effectiveRate(); });
+
+      bindRange(rateEl, rateVal, v => `${v.toFixed(2)}×`,
+        v => { state.rate = v; if (source) source.playbackRate.value = effectiveRate(); });
+
+      bindRange(volumeEl, volumeVal, v => `${Math.round(v * 100)}%`,
+        v => { state.volume = v; if (gainNode) gainNode.gain.value = v; });
+
+      bindRange(reverbEl, reverbVal, v => `${Math.round(v * 100)}%`,
+        v => { state.reverb = v; applyReverbMix(); });
+
+      bindRange(distortionEl, distortionVal, v => `${Math.round(v * 100)}%`,
+        v => { state.distortion = v; if (distortionNode) distortionNode.curve = makeDistortionCurve(v); });
+
+      bindRange(delayEl, delayVal, v => `${Math.round(v * 100)}%`,
+        v => { state.delayMix = v; applyDelayMix(); });
+
+      bindRange(delayTimeEl, delayTimeVal, v => `${Math.round(v * 1000)} мс`,
+        v => { state.delayTime = v; if (delayNode) delayNode.delayTime.value = v; });
+
+      bindRange(delayFbEl, delayFbVal, v => `${Math.round(v * 100)}%`,
+        v => { state.delayFeedback = v; if (delayFeedback) delayFeedback.gain.value = v; });
+
+      bindRange(chorusEl, chorusVal, v => `${Math.round(v * 100)}%`,
+        v => { state.chorusMix = v; applyChorusMix(); });
+
+      bindRange(chorusRateEl, chorusRateVal, v => `${v.toFixed(1)} Гц`,
+        v => {
+          state.chorusRate = v;
+          if (chorusLFO_L) chorusLFO_L.frequency.value = v;
+          if (chorusLFO_R) chorusLFO_R.frequency.value = v * 1.05;
+        });
+
+      bindRange(chorusDepthEl, chorusDepthVal, v => `${Math.round(v * 100)}%`,
+        v => { state.chorusDepth = v; updateChorusDepth(); });
+
+      // ---------- Сброс ----------
+      resetBtn.addEventListener('click', () => {
+        const defaults = {
+          pitch: 0, rate: 1, volume: 0.9,
+          reverb: 0.25, distortion: 0,
+          delay: 0, delayTime: 0.35, delayFeedback: 0.35,
+          chorus: 0, chorusRate: 1.5, chorusDepth: 0.4
+        };
+        for (const [id, val] of Object.entries(defaults)) {
+          const el = document.getElementById(id);
+          if (!el) continue;
+          el.value = val;
+          el.dispatchEvent(new Event('input'));
+        }
+        state.loop = false;
+        if (source) source.loop = false;
+        updateLoopButton();
+      });
+
+      // ============================================================
+      //                        ЭКСПОРТ В WAV
+      // ============================================================
+
+      // Кодирование AudioBuffer -> WAV (16-bit PCM)
+      function audioBufferToWav(buffer) {
+        const numChannels = buffer.numberOfChannels;
+        const sampleRate = buffer.sampleRate;
+        const numFrames = buffer.length;
+        const bytesPerSample = 2;
+        const blockAlign = numChannels * bytesPerSample;
+        const dataSize = numFrames * blockAlign;
+        const headerSize = 44;
+        const totalSize = headerSize + dataSize;
+
+        const arrayBuffer = new ArrayBuffer(totalSize);
+        const view = new DataView(arrayBuffer);
+
+        function writeString(offset, str) {
+          for (let i = 0; i < str.length; i++) view.setUint8(offset + i, str.charCodeAt(i));
+        }
+
+        // RIFF
+        writeString(0, 'RIFF');
+        view.setUint32(4, totalSize - 8, true);
+        writeString(8, 'WAVE');
+        // fmt
+        writeString(12, 'fmt ');
+        view.setUint32(16, 16, true);
+        view.setUint16(20, 1, true);           // PCM
+        view.setUint16(22, numChannels, true);
+        view.setUint32(24, sampleRate, true);
+        view.setUint32(28, sampleRate * blockAlign, true);
+        view.setUint16(32, blockAlign, true);
+        view.setUint16(34, 16, true);
+        // data
+        writeString(36, 'data');
+        view.setUint32(40, dataSize, true);
+
+        const channels = [];
+        for (let ch = 0; ch < numChannels; ch++) channels.push(buffer.getChannelData(ch));
+
+        let offset = headerSize;
+        for (let i = 0; i < numFrames; i++) {
+          for (let ch = 0; ch < numChannels; ch++) {
+            let s = channels[ch][i];
+            s = Math.max(-1, Math.min(1, s));
+            view.setInt16(offset, s < 0 ? s * 0x8000 : s * 0x7FFF, true);
+            offset += 2;
+          }
+        }
+        return new Blob([view], { type: 'audio/wav' });
+      }
+
+      // Рендер обработанного звука через OfflineAudioContext
+      async function renderProcessed(loops) {
+        const rate = effectiveRate();
+        const sampleRate = buffer.sampleRate;
+        // Длительность одного прохода с учётом скорости
+        const onePassDur = buffer.duration / rate;
+        // Хвост для реверба + дилэя (несколько затухающих повторов фидбэка)
+        const tail = 2.5 + state.delayTime * 4 + 0.5;
+        const totalDur = onePassDur * loops + tail;
+
+        const offline = new OfflineAudioContext(
+          buffer.numberOfChannels >= 2 ? 2 : 1,
+          Math.ceil(totalDur * sampleRate),
+          sampleRate
+        );
+
+        // Строим точно такую же цепочку
+        const nodes = buildChain(offline, false);
+
+        // Источник
+        const src = offline.createBufferSource();
+        src.buffer = buffer;
+        src.playbackRate.value = rate;
+        src.loop = loops > 1;                 // зацикливаем на время рендера
+        src.loopStart = 0;
+        src.loopEnd = buffer.duration;
+
+        // Останавливаем источник ровно через loops проходов
+        src.connect(nodes.distortionNode);
+        src.start(0);
+        src.stop(onePassDur * loops);
+
+        const rendered = await offline.startRendering();
+        return rendered;
+      }
+
+      // Определение имени файла
+      function buildFilename() {
+        const original = filenameEl.textContent || 'sample';
+        const base = original.replace(/\.[^.]+$/, '');
+        return `${base}_processed.wav`;
+      }
+
+      exportBtn.addEventListener('click', async () => {
+        if (!buffer) return;
+        const loops = parseInt(exportLoopSel.value, 10) || 1;
+
+        exportBtn.disabled = true;
+        const originalText = exportBtn.textContent;
+        exportBtn.textContent = '⏳ Рендер…';
+        statusEl.textContent = 'Рендеринг через OfflineAudioContext…';
+
+        try {
+          const rendered = await renderProcessed(loops);
+          const wavBlob = audioBufferToWav(rendered);
+
+          const url = URL.createObjectURL(wavBlob);
+          const a = document.createElement('a');
+          a.href = url;
+          a.download = buildFilename();
+          document.body.appendChild(a);
+          a.click();
+          a.remove();
+          // Освобождаем память чуть позже, чтобы браузер успел начать скачивание
+          setTimeout(() => URL.revokeObjectURL(url), 4000);
+
+          const dur = (rendered.length / rendered.sampleRate).toFixed(2);
+          statusEl.textContent = `✅ Готово: ${a.download} (${dur} с, ${loops} × повтор)`;
+        } catch (err) {
+          console.error(err);
+          statusEl.textContent = '❌ Ошибка экспорта: ' + err.message;
+        } finally {
+          exportBtn.disabled = false;
+          exportBtn.textContent = originalText;
+        }
+      });
+    })();
+  </script>
+</body>
+</html>
